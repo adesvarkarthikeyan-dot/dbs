@@ -1,0 +1,6 @@
+{
+  "name": "Dragon Cam",
+  "description": "Anime-themed camera & video studio with real-time Super Saiyan transformations, Ki attacks, face-tracked anime overlays, and custom FX editor.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
