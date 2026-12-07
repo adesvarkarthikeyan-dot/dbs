@@ -100,4 +100,5 @@ data class ActiveKiAttack(
     val originY: Float = 0.62f,
     val targetX: Float = 0.5f,
     val targetY: Float = 0.35f,
+    val followHands: Boolean = false,
 )

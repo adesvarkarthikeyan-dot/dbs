@@ -6,11 +6,13 @@ import android.graphics.Paint
 import com.example.model.ActiveKiAttack
 import com.example.model.ActivePoseEffectState
 import com.example.model.EffectConfig
+import com.example.model.KiAttackType
 import com.example.model.PoseTrackingSettings
 import com.example.model.TrackedBodyPose
 import com.example.model.TrackedFace
 import com.example.model.TransformationSequenceState
 import com.example.model.TransformationStage
+import com.example.pose.HandPointingUtils
 import kotlin.math.min
 
 object DragonFxPainter {
@@ -34,8 +36,16 @@ object DragonFxPainter {
         val timeSec = (nowMs % 100_000L) / 1000f
 
         var effectiveConfig = config
-        var intensityMult = if (poseEffectState.isPowerCharging) 1.32f else 1f
-        var lightningOverrideMult = 1f
+        var intensityMult = if (poseEffectState.isPowerCharging) {
+            1.18f + poseEffectState.chargeProgress * 0.92f
+        } else {
+            1f
+        }
+        var lightningOverrideMult = if (poseEffectState.isPowerCharging && poseEffectState.chargeProgress > 0.6f) {
+            1.1f + (poseEffectState.chargeProgress - 0.6f) * 2.2f
+        } else {
+            1f
+        }
         var flashAlpha = 0f
 
         if (sequenceState.isRunning) {
@@ -189,14 +199,29 @@ object DragonFxPainter {
             )
         }
 
-        // 8. Interactive Ki Attacks
+        // 8. Interactive Ki Attacks (aim Kamehameha live along hand pointing vector when followHands is enabled)
+        val liveHandAim = if (bodyPose != null && poseSettings.enabled) {
+            HandPointingUtils.resolveHandsAim(bodyPose, poseSettings.confidenceThreshold)
+        } else {
+            null
+        }
         activeAttacks.forEach { attack ->
+            val resolvedAttack = if (attack.followHands && attack.type == KiAttackType.KAMEHAMEHA && liveHandAim != null) {
+                attack.copy(
+                    originX = liveHandAim.origin.x,
+                    originY = liveHandAim.origin.y,
+                    targetX = liveHandAim.target.x,
+                    targetY = liveHandAim.target.y,
+                )
+            } else {
+                attack
+            }
             KiAttackRenderer.drawKiAttack(
                 canvas = canvas,
                 width = width,
                 height = height,
                 nowMs = nowMs,
-                attack = attack,
+                attack = resolvedAttack,
             )
         }
 

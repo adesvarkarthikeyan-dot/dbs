@@ -144,6 +144,13 @@ fun PoseTrackingSettingsSheet(
                         range = 0.6f..5.0f,
                         valueLabel = String.format("%.1fs", settings.gestureCooldownMs / 1000f),
                     ) { v -> onUpdate { it.copy(gestureCooldownMs = (v * 1000f).toLong()) } }
+
+                    PoseSlider(
+                        label = "Charging Transform Hold",
+                        value = settings.chargingHoldDurationMs / 1000f,
+                        range = 3.0f..15.0f,
+                        valueLabel = "${(settings.chargingHoldDurationMs / 1000L)}s",
+                    ) { v -> onUpdate { it.copy(chargingHoldDurationMs = (v.toLong() * 1000L).coerceIn(3000L, 15000L)) } }
                 }
             }
 
@@ -197,7 +204,7 @@ fun PoseTrackingSettingsSheet(
                         onSelect = { act -> onUpdate { it.copy(diagonalArmsAction = act) } },
                     )
                     GestureBindingRow(
-                        poseLabel = "Crouching Stance",
+                        poseLabel = "Charging Position (Hold)",
                         current = settings.crouchingAction,
                         onSelect = { act -> onUpdate { it.copy(crouchingAction = act) } },
                     )

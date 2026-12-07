@@ -672,24 +672,12 @@ private fun EffectEditorPanel(
                     modifier = Modifier.padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Text("Anime Face Tracking Overlays", style = MaterialTheme.typography.titleMedium, color = Color.White)
+                    Text("Anime Face Lighting", style = MaterialTheme.typography.titleMedium, color = Color.White)
                     FaceToggleRow("ML Kit Face Tracking", config.enableFaceTracking) { v ->
                         onUpdate { it.copy(enableFaceTracking = v) }
                     }
-                    FaceToggleRow("Glowing Anime Eyes", config.enableGlowingEyes) { v ->
-                        onUpdate { it.copy(enableGlowingEyes = v) }
-                    }
-                    FaceToggleRow("Super Saiyan Hair Overlay", config.enableSaiyanHair) { v ->
-                        onUpdate { it.copy(enableSaiyanHair = v) }
-                    }
-                    FaceToggleRow("Energy Eyebrows", config.enableEnergyEyebrows) { v ->
-                        onUpdate { it.copy(enableEnergyEyebrows = v) }
-                    }
                     FaceToggleRow("Facial Rim Glow", config.enableFacialGlow) { v ->
                         onUpdate { it.copy(enableFacialGlow = v) }
-                    }
-                    FaceToggleRow("Electric Eye Arcs", config.enableElectricEyes) { v ->
-                        onUpdate { it.copy(enableElectricEyes = v) }
                     }
                 }
             }

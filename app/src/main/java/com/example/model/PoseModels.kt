@@ -121,7 +121,7 @@ enum class DetectedPosePattern(val displayName: String) {
 
 data class PoseTrackingSettings(
     val enabled: Boolean = true,
-    val showSkeleton: Boolean = true,
+    val showSkeleton: Boolean = false,
     val showHandEffects: Boolean = true,
     val bodyFollowingAura: Boolean = true,
     val sensitivity: Float = 1.0f,
@@ -129,13 +129,14 @@ data class PoseTrackingSettings(
     val attachmentStrength: Float = 0.90f,
     val smoothing: Float = 0.65f,
     val gestureCooldownMs: Long = 2200L,
+    val chargingHoldDurationMs: Long = 10_000L,
     val performanceQuality: PosePerformanceQuality = PosePerformanceQuality.BALANCED,
     val gesturesEnabled: Boolean = true,
     val handsTogetherAction: PoseGestureAction = PoseGestureAction.KAMEHAMEHA,
     val armsExtendedAction: PoseGestureAction = PoseGestureAction.FINAL_FLASH,
     val handsRaisedAction: PoseGestureAction = PoseGestureAction.SPIRIT_BOMB,
     val diagonalArmsAction: PoseGestureAction = PoseGestureAction.GALICK_GUN,
-    val crouchingAction: PoseGestureAction = PoseGestureAction.POWER_CHARGING,
+    val crouchingAction: PoseGestureAction = PoseGestureAction.TRANSFORM_BURST,
     val jumpingAction: PoseGestureAction = PoseGestureAction.TRANSFORM_BURST,
 )
 

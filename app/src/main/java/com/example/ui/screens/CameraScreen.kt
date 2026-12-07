@@ -51,7 +51,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
-import androidx.compose.material.icons.rounded.AccessibilityNew
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CameraAlt
@@ -107,7 +106,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.camera.CameraPhotoCompositor
 import com.example.camera.UnifiedVisionAnalyzer
-import com.example.model.BodyPosture
 import com.example.model.DetectedPosePattern
 import com.example.model.TransformationForm
 import com.example.ui.components.DragonFxCanvas
@@ -583,17 +581,6 @@ fun CameraScreen(
                     }
 
                     IconButton(
-                        onClick = viewModel::toggleSkeletonVisibility,
-                        modifier = Modifier.testTag("camera_skeleton_button"),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.AccessibilityNew,
-                            contentDescription = "Toggle Body Skeleton Overlay",
-                            tint = if (poseSettings.enabled && poseSettings.showSkeleton) ScouterGreen else Color.White.copy(alpha = 0.6f),
-                        )
-                    }
-
-                    IconButton(
                         onClick = { showPoseSettings = true },
                         modifier = Modifier.testTag("camera_pose_settings_button"),
                     ) {
@@ -628,17 +615,6 @@ fun CameraScreen(
                     color = DeepVoid.copy(alpha = 0.72f),
                     border = BorderStroke(1.dp, Color(effectConfig.effectivePrimaryColor()).copy(alpha = 0.65f)),
                 ) {
-                    val poseStatusText = when {
-                        !poseSettings.enabled && trackedFaces.isNotEmpty() -> "FACE LOCK"
-                        !poseSettings.enabled -> "POSE OFF"
-                        trackedPose == null || trackedPose?.posture == BodyPosture.OUT_OF_FRAME ->
-                            "BODY OUTSIDE FRAME • STEP BACK"
-                        trackedPose?.posture == BodyPosture.UPPER_BODY_ONLY ->
-                            "UPPER BODY • STEP BACK FOR LEGS"
-                        else -> "BODY LOCK • ${trackedPose?.posture?.label?.uppercase()}"
-                    }
-                    val isLocked = (trackedPose != null && trackedPose?.posture != BodyPosture.OUT_OF_FRAME) ||
-                        trackedFaces.isNotEmpty()
                     Row(
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -648,16 +624,10 @@ fun CameraScreen(
                             modifier = Modifier
                                 .size(8.dp)
                                 .clip(CircleShape)
-                                .background(
-                                    when {
-                                        trackedPose != null && trackedPose?.posture != BodyPosture.OUT_OF_FRAME -> ScouterGreen
-                                        isLocked -> GodCyan
-                                        else -> SaiyanOrange
-                                    }
-                                ),
+                                .background(Color(effectConfig.effectivePrimaryColor())),
                         )
                         Text(
-                            text = "${effectConfig.transformation.shortCode} • $poseStatusText",
+                            text = "${effectConfig.transformation.shortCode} • ${effectConfig.transformation.displayName.uppercase()}",
                             style = MaterialTheme.typography.labelSmall,
                             color = Color.White,
                         )
@@ -681,8 +651,8 @@ fun CameraScreen(
                 }
             }
 
-            // Active Pose Gesture Charging Indicator
-            if (poseEffectState.activePattern != DetectedPosePattern.NONE) {
+            // Debug pose pattern badge only shown when user explicitly turns on Skeleton Overlay
+            if (poseSettings.showSkeleton && poseEffectState.activePattern != DetectedPosePattern.NONE) {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
                     color = DeepVoid.copy(alpha = 0.82f),

@@ -111,14 +111,22 @@ object KiAttackRenderer {
             }
         } else {
             val fp = ((progress - chargeEnd) / (1f - chargeEnd)).coerceIn(0f, 1f)
-            val beamLen = maxOf(width, height) * 1.35f * (fp * 2.2f).coerceAtMost(1f)
+            val beamLen = maxOf(width, height) * 1.45f * (fp * 2.2f).coerceAtMost(1f)
             val dx = tx - ox
             val dy = ty - oy
-            val len = hypot(dx, dy).coerceAtLeast(1f)
-            val ux = dx / len
-            val uy = dy / len
+            val rawLen = hypot(dx, dy)
+            val ux: Float
+            val uy: Float
+            if (rawLen < 2f) {
+                ux = 0f
+                uy = -1f
+            } else {
+                ux = dx / rawLen
+                uy = dy / rawLen
+            }
             val endX = ox + ux * beamLen
             val endY = oy + uy * beamLen
+            val beamAngleDeg = (atan2(uy, ux) * 180.0 / PI).toFloat()
 
             val baseThick = (if (isWide) 135f else 95f) * unit * (0.75f + 0.35f * sin(fp * 22f))
 
@@ -140,14 +148,19 @@ object KiAttackRenderer {
             // Origin flare sphere
             drawEnergyOrb(canvas, ox, oy, baseThick * 0.95f, primary, secondary, fadeAlpha)
 
-            // Shockwave rings along beam
+            // Directional shockwave rings perpendicular to the blast vector
             for (r in 0..2) {
                 val rp = ((fp * 2.5f + r * 0.33f) % 1f)
-                val rx = ox + ux * beamLen * rp * 0.7f
-                val ry = oy + uy * beamLen * rp * 0.7f
-                strokePaint.color = AuraAndParticlesRenderer.withAlpha(Color.WHITE, (1f - rp) * 0.7f * fadeAlpha)
+                val rx = ox + ux * beamLen * rp * 0.72f
+                val ry = oy + uy * beamLen * rp * 0.72f
+                val ringR = baseThick * (0.75f + rp * 0.85f)
+                strokePaint.color = AuraAndParticlesRenderer.withAlpha(Color.WHITE, (1f - rp) * 0.72f * fadeAlpha)
                 strokePaint.strokeWidth = 4f * unit
-                canvas.drawCircle(rx, ry, baseThick * (0.7f + rp * 0.8f), strokePaint)
+                canvas.save()
+                canvas.translate(rx, ry)
+                canvas.rotate(beamAngleDeg)
+                canvas.drawOval(-ringR * 0.28f, -ringR, ringR * 0.28f, ringR, strokePaint)
+                canvas.restore()
             }
         }
     }

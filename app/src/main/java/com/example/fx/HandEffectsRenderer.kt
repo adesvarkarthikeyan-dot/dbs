@@ -131,15 +131,28 @@ object HandEffectsRenderer {
 
                 DetectedPosePattern.CROUCHING_CHARGE,
                 DetectedPosePattern.JUMPING_BURST -> {
-                    // Ground crater shockwave rings under/around body
+                    // Ground crater shockwave rings & rising power-up sparks around body
                     val ringY = pose.boundingBottom * height
-                    for (r in 0 until 3) {
-                        val prog = ((timeSec * 1.8f + r * 0.33f) % 1f)
-                        val rx = (pose.width * width * 0.65f) + prog * 110f * unit
+                    val intensity = 0.55f + p * 0.45f
+                    for (r in 0 until 4) {
+                        val prog = ((timeSec * (1.5f + p * 1.4f) + r * 0.25f) % 1f)
+                        val rx = (pose.width * width * (0.62f + p * 0.25f)) + prog * 130f * unit
                         val ry = rx * 0.22f
-                        strokePaint.color = AuraAndParticlesRenderer.withAlpha(primary, (1f - prog) * 0.78f)
-                        strokePaint.strokeWidth = (5f - prog * 3f) * unit
+                        strokePaint.color = AuraAndParticlesRenderer.withAlpha(primary, (1f - prog) * 0.85f * intensity)
+                        strokePaint.strokeWidth = ((5.5f + p * 2.5f) - prog * 3.5f) * unit
                         canvas.drawOval(cx - rx, ringY - ry, cx + rx, ringY + ry, strokePaint)
+                    }
+                    val sparkCount = (6 + (p * 12).toInt()).coerceAtMost(18)
+                    val spreadW = pose.width * width * 0.9f
+                    for (s in 0 until sparkCount) {
+                        val life = ((timeSec * 1.9f + s * 0.17f) % 1f)
+                        val sx = cx + sin(s * 2.3f) * spreadW * 0.5f
+                        val sy = ringY - life * pose.height * height * (0.45f + p * 0.45f)
+                        fillPaint.color = AuraAndParticlesRenderer.withAlpha(
+                            if (s % 2 == 0) Color.WHITE else primary,
+                            (1f - life) * 0.88f,
+                        )
+                        canvas.drawCircle(sx, sy, (2.6f + p * 2.4f) * unit, fillPaint)
                     }
                 }
 

@@ -25,6 +25,7 @@ import com.example.model.TransformationSequenceState
 import com.example.model.TransformationStage
 import com.example.model.VideoColorGrade
 import com.example.model.VideoTransition
+import com.example.pose.HandPointingUtils
 import com.example.pose.PoseGestureRecognizer
 import com.example.video.VideoExportEngine
 import kotlinx.coroutines.Job
@@ -168,39 +169,57 @@ class DragonCamViewModel(application: Application) : AndroidViewModel(applicatio
         when (val action = eval.triggeredAction) {
             null, PoseGestureAction.NONE -> Unit
             PoseGestureAction.KAMEHAMEHA -> {
-                triggerKiAttack(KiAttackType.KAMEHAMEHA, eval.triggerOrigin.x, eval.triggerOrigin.y, eval.triggerTarget.x, eval.triggerTarget.y)
-                showCameraBanner("POSE: KAMEHAMEHA!")
+                triggerKiAttack(
+                    type = KiAttackType.KAMEHAMEHA,
+                    originX = eval.triggerOrigin.x,
+                    originY = eval.triggerOrigin.y,
+                    targetX = eval.triggerTarget.x,
+                    targetY = eval.triggerTarget.y,
+                    followHands = true,
+                )
+                showCameraBanner("KAMEHAMEHA!")
             }
             PoseGestureAction.FINAL_FLASH -> {
                 triggerKiAttack(KiAttackType.FINAL_FLASH, eval.triggerOrigin.x, eval.triggerOrigin.y, eval.triggerTarget.x, eval.triggerTarget.y)
-                showCameraBanner("POSE: FINAL FLASH!")
+                showCameraBanner("FINAL FLASH!")
             }
             PoseGestureAction.SPIRIT_BOMB -> {
                 triggerKiAttack(KiAttackType.SPIRIT_BOMB, eval.triggerOrigin.x, eval.triggerOrigin.y, eval.triggerTarget.x, eval.triggerTarget.y)
-                showCameraBanner("POSE: SPIRIT BOMB!")
+                showCameraBanner("SPIRIT BOMB!")
             }
             PoseGestureAction.GALICK_GUN -> {
                 triggerKiAttack(KiAttackType.GALICK_GUN, eval.triggerOrigin.x, eval.triggerOrigin.y, eval.triggerTarget.x, eval.triggerTarget.y)
-                showCameraBanner("POSE: GALICK GUN!")
+                showCameraBanner("GALICK GUN!")
             }
             PoseGestureAction.BIG_BANG_ATTACK -> {
                 triggerKiAttack(KiAttackType.BIG_BANG_ATTACK, eval.triggerOrigin.x, eval.triggerOrigin.y, eval.triggerTarget.x, eval.triggerTarget.y)
-                showCameraBanner("POSE: BIG BANG ATTACK!")
+                showCameraBanner("BIG BANG ATTACK!")
             }
             PoseGestureAction.DESTRUCTO_DISC -> {
                 triggerKiAttack(KiAttackType.DESTRUCTO_DISC, eval.triggerOrigin.x, eval.triggerOrigin.y, eval.triggerTarget.x, eval.triggerTarget.y)
-                showCameraBanner("POSE: DESTRUCTO DISC!")
+                showCameraBanner("DESTRUCTO DISC!")
             }
             PoseGestureAction.POWER_CHARGING -> {
                 soundEngine.playPowerUpBurst(false)
-                showCameraBanner("POSE: POWER CHARGING!")
+                showCameraBanner("POWER CHARGING!")
             }
             PoseGestureAction.TRANSFORM_BURST -> {
                 val current = _effectConfig.value.transformation
-                val nextForm = if (current == TransformationForm.NORMAL) TransformationForm.SSJ1 else current
-                selectTransformation(nextForm, playSound = true)
-                soundEngine.playLightningCrackle()
-                showCameraBanner("POSE: ${nextForm.shortCode} BURST!")
+                val allForms = TransformationForm.entries
+                val nextIdx = allForms.indexOf(current) + 1
+                val nextForm = when {
+                    current == TransformationForm.NORMAL -> TransformationForm.SSJ1
+                    nextIdx < allForms.size -> allForms[nextIdx]
+                    else -> TransformationForm.SSJ1
+                }
+                startTransformationSequence(
+                    targetForm = nextForm,
+                    autoRecord = false,
+                    skipNormalStage = true,
+                    onStartRecording = {},
+                    onStopRecording = {},
+                )
+                showCameraBanner("TRANSFORMING: ${nextForm.displayName.uppercase()}!")
             }
         }
     }
@@ -224,11 +243,22 @@ class DragonCamViewModel(application: Application) : AndroidViewModel(applicatio
         originY: Float = 0.64f,
         targetX: Float = 0.5f,
         targetY: Float = 0.30f,
+        followHands: Boolean = false,
     ) {
         val now = System.currentTimeMillis()
         val face = _trackedFaces.value.firstOrNull()
-        val resolvedOriginX = if (originX == 0.5f && face != null) face.centerX else originX
-        val resolvedOriginY = if (originY == 0.64f && face != null) (face.bottom + 0.14f).coerceAtMost(0.86f) else originY
+        val isDefaultTrigger = originX == 0.5f && originY == 0.64f && targetX == 0.5f && targetY == 0.30f
+        val handAim = if (type == KiAttackType.KAMEHAMEHA && isDefaultTrigger) {
+            HandPointingUtils.resolveHandsAim(_trackedPose.value, _poseSettings.value.confidenceThreshold)
+        } else {
+            null
+        }
+
+        val resolvedOriginX = handAim?.origin?.x ?: if (originX == 0.5f && face != null) face.centerX else originX
+        val resolvedOriginY = handAim?.origin?.y ?: if (originY == 0.64f && face != null) (face.bottom + 0.14f).coerceAtMost(0.86f) else originY
+        val resolvedTargetX = handAim?.target?.x ?: targetX
+        val resolvedTargetY = handAim?.target?.y ?: targetY
+        val resolvedFollowHands = followHands || (type == KiAttackType.KAMEHAMEHA && isDefaultTrigger)
 
         val instance = ActiveKiAttack(
             instanceId = attackInstanceCounter++,
@@ -236,8 +266,9 @@ class DragonCamViewModel(application: Application) : AndroidViewModel(applicatio
             startTimeMs = now,
             originX = resolvedOriginX,
             originY = resolvedOriginY,
-            targetX = targetX,
-            targetY = targetY,
+            targetX = resolvedTargetX,
+            targetY = resolvedTargetY,
+            followHands = resolvedFollowHands,
         )
         _activeAttacks.update { current -> (current + instance).takeLast(4) }
         soundEngine.playKiAttackSound(type)
@@ -342,6 +373,7 @@ class DragonCamViewModel(application: Application) : AndroidViewModel(applicatio
     fun startTransformationSequence(
         targetForm: TransformationForm,
         autoRecord: Boolean,
+        skipNormalStage: Boolean = false,
         onStartRecording: () -> Unit,
         onStopRecording: () -> Unit,
     ) {
@@ -353,14 +385,24 @@ class DragonCamViewModel(application: Application) : AndroidViewModel(applicatio
                 onStartRecording()
             }
 
-            val stages = listOf(
-                TransformationStage.STAGE_1_NORMAL,
-                TransformationStage.STAGE_2_FLASH,
-                TransformationStage.STAGE_3_SURGE,
-                TransformationStage.STAGE_4_AURA_EXPAND,
-                TransformationStage.STAGE_5_LIGHTNING,
-                TransformationStage.STAGE_6_ASCENDED,
-            )
+            val stages = if (skipNormalStage) {
+                listOf(
+                    TransformationStage.STAGE_2_FLASH,
+                    TransformationStage.STAGE_3_SURGE,
+                    TransformationStage.STAGE_4_AURA_EXPAND,
+                    TransformationStage.STAGE_5_LIGHTNING,
+                    TransformationStage.STAGE_6_ASCENDED,
+                )
+            } else {
+                listOf(
+                    TransformationStage.STAGE_1_NORMAL,
+                    TransformationStage.STAGE_2_FLASH,
+                    TransformationStage.STAGE_3_SURGE,
+                    TransformationStage.STAGE_4_AURA_EXPAND,
+                    TransformationStage.STAGE_5_LIGHTNING,
+                    TransformationStage.STAGE_6_ASCENDED,
+                )
+            }
 
             for (stage in stages) {
                 when (stage) {

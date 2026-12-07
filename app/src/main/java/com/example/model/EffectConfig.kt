@@ -30,11 +30,11 @@ data class EffectConfig(
     val offsetY: Float = 0.0f,
     val scale: Float = 1.0f,
     val enableFaceTracking: Boolean = true,
-    val enableGlowingEyes: Boolean = true,
-    val enableSaiyanHair: Boolean = true,
-    val enableEnergyEyebrows: Boolean = true,
+    val enableGlowingEyes: Boolean = false,
+    val enableSaiyanHair: Boolean = false,
+    val enableEnergyEyebrows: Boolean = false,
     val enableFacialGlow: Boolean = true,
-    val enableElectricEyes: Boolean = true,
+    val enableElectricEyes: Boolean = false,
 ) {
     fun effectivePrimaryColor(): Int =
         if (useCustomAuraColor) customAuraColor else transformation.primaryColor
@@ -58,7 +58,7 @@ data class EffectConfig(
                     BackgroundEffectType.SPEED_LINES
                 },
                 animationSpeed = if (form == TransformationForm.SSJ3 || form == TransformationForm.BEAST) 1.25f else 1.0f,
-                enableElectricEyes = form.defaultLightning >= 0.6f,
+                enableElectricEyes = false,
             )
         }
     }
