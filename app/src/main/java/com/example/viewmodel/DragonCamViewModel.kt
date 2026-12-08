@@ -191,8 +191,9 @@ class DragonCamViewModel(application: Application) : AndroidViewModel(applicatio
                 showCameraBanner("FINAL FLASH!")
             }
             PoseGestureAction.SPIRIT_BOMB -> {
-                triggerKiAttack(KiAttackType.SPIRIT_BOMB, eval.triggerOrigin.x, eval.triggerOrigin.y, eval.triggerTarget.x, eval.triggerTarget.y)
-                showCameraBanner("SPIRIT BOMB!")
+                if (triggerKiAttack(KiAttackType.SPIRIT_BOMB, eval.triggerOrigin.x, eval.triggerOrigin.y, eval.triggerTarget.x, eval.triggerTarget.y)) {
+                    showCameraBanner("SPIRIT BOMB!")
+                }
             }
             PoseGestureAction.GALICK_GUN -> {
                 triggerKiAttack(KiAttackType.GALICK_GUN, eval.triggerOrigin.x, eval.triggerOrigin.y, eval.triggerTarget.x, eval.triggerTarget.y)
@@ -307,8 +308,17 @@ class DragonCamViewModel(application: Application) : AndroidViewModel(applicatio
         targetX: Float = 0.5f,
         targetY: Float = 0.30f,
         followHands: Boolean = false,
-    ) {
+    ): Boolean {
         val now = System.currentTimeMillis()
+        if (type == KiAttackType.SPIRIT_BOMB) {
+            val spiritBombAlreadyActive = _activeAttacks.value.any {
+                it.type == KiAttackType.SPIRIT_BOMB && (now - it.startTimeMs) in 0L..it.type.durationMs
+            }
+            if (spiritBombAlreadyActive) {
+                return false
+            }
+        }
+
         val face = _trackedFaces.value.firstOrNull()
         val isDefaultTrigger = originX == 0.5f && originY == 0.64f && targetX == 0.5f && targetY == 0.30f
         val handAim = if (type == KiAttackType.KAMEHAMEHA && isDefaultTrigger) {
@@ -335,6 +345,7 @@ class DragonCamViewModel(application: Application) : AndroidViewModel(applicatio
         )
         _activeAttacks.update { current -> (current + instance).takeLast(4) }
         soundEngine.playKiAttackSound(type)
+        return true
     }
 
     fun toggleFavoriteAttack(type: KiAttackType) {

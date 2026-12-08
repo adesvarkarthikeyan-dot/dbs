@@ -36,6 +36,7 @@ object HandEffectsRenderer {
         pose: TrackedBodyPose,
         settings: PoseTrackingSettings,
         poseEffectState: ActivePoseEffectState,
+        suppressChargeOrb: Boolean = false,
     ) {
         if (!settings.showHandEffects && poseEffectState.activePattern == DetectedPosePattern.NONE) return
 
@@ -54,7 +55,7 @@ object HandEffectsRenderer {
 
         // Pose-specific charging energy anchored to detected hands / body
         val anchor = poseEffectState.chargeAnchor
-        if (anchor != null && poseEffectState.activePattern != DetectedPosePattern.NONE) {
+        if (!suppressChargeOrb && anchor != null && poseEffectState.activePattern != DetectedPosePattern.NONE) {
             val cx = anchor.x * width
             val cy = anchor.y * height
             val p = poseEffectState.chargeProgress.coerceIn(0.1f, 1f)

@@ -5,6 +5,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import com.example.model.ActiveKiAttack
 import com.example.model.ActivePoseEffectState
+import com.example.model.DetectedPosePattern
 import com.example.model.EffectConfig
 import com.example.model.KiAttackType
 import com.example.model.PoseTrackingSettings
@@ -205,6 +206,15 @@ object DragonFxPainter {
         }
 
         // 7. Hand Tracking & Pose-Responsive Effects
+        val spiritBombActive = activeAttacks.any {
+            it.type == KiAttackType.SPIRIT_BOMB && (nowMs - it.startTimeMs) in 0L..it.type.durationMs
+        }
+        val kamehamehaActive = activeAttacks.any {
+            it.type == KiAttackType.KAMEHAMEHA && (nowMs - it.startTimeMs) in 0L..it.type.durationMs
+        }
+        val suppressChargeOrb = (spiritBombActive && poseEffectState.activePattern == DetectedPosePattern.HANDS_RAISED) ||
+            (kamehamehaActive && poseEffectState.activePattern == DetectedPosePattern.HANDS_TOGETHER)
+
         if (bodyPose != null && poseSettings.enabled) {
             HandEffectsRenderer.drawHandAndPoseEffects(
                 canvas = canvas,
@@ -215,6 +225,7 @@ object DragonFxPainter {
                 pose = bodyPose,
                 settings = poseSettings,
                 poseEffectState = poseEffectState,
+                suppressChargeOrb = suppressChargeOrb,
             )
         }
 
