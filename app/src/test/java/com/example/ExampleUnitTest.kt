@@ -1,5 +1,6 @@
 package com.example
 
+import com.example.audio.VoiceKiChargeEvaluator
 import com.example.model.BodyLandmarkPoint
 import com.example.model.BodyLandmarkType
 import com.example.model.BodyPosture
@@ -97,6 +98,47 @@ class ExampleUnitTest {
         assertNotNull(leftAim)
         assertTrue(leftAim!!.directionX < -0.8f)
         assertTrue(leftAim.target.x < leftAim.origin.x)
+    }
+
+    @Test
+    fun loudMicrophoneShoutChargesKiAndTriggersTransformation() {
+        val evaluator = VoiceKiChargeEvaluator(cooldownMs = 4000L)
+
+        // Quiet background noise should not charge Ki
+        var now = 1000L
+        repeat(10) {
+            val quiet = evaluator.evaluate(
+                normalizedLoudness = 0.10f,
+                sensitivity = 1.0f,
+                dtMs = 50L,
+                nowMs = now,
+                isTransforming = false,
+            )
+            assertFalse(quiet.isShouting)
+            assertFalse(quiet.shouldTransform)
+            assertEquals(0f, quiet.kiCharge, 0.001f)
+            now += 50L
+        }
+
+        // Loud shout builds Ki and triggers transformation once full
+        var triggered = false
+        var peakCharge = 0f
+        repeat(45) {
+            val res = evaluator.evaluate(
+                normalizedLoudness = 0.88f,
+                sensitivity = 1.0f,
+                dtMs = 50L,
+                nowMs = now,
+                isTransforming = false,
+            )
+            peakCharge = maxOf(peakCharge, res.kiCharge)
+            if (res.shouldTransform) {
+                triggered = true
+            }
+            now += 50L
+        }
+        assertTrue(peakCharge > 0.5f)
+        assertTrue(triggered)
     }
 
     private fun buildPose(

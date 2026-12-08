@@ -7,6 +7,8 @@ import androidx.camera.core.ImageCapture
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.audio.KiSoundEngine
+import com.example.audio.VoiceKiChargeEvaluator
+import com.example.audio.VoiceKiState
 import com.example.data.DragonCamDatabase
 import com.example.data.EffectPresetEntity
 import com.example.data.MediaEntity
@@ -126,11 +128,16 @@ class DragonCamViewModel(application: Application) : AndroidViewModel(applicatio
     private val _poseEffectState = MutableStateFlow(ActivePoseEffectState())
     val poseEffectState: StateFlow<ActivePoseEffectState> = _poseEffectState.asStateFlow()
 
+    private val _voiceKiState = MutableStateFlow(VoiceKiState())
+    val voiceKiState: StateFlow<VoiceKiState> = _voiceKiState.asStateFlow()
+
     private val poseGestureRecognizer = PoseGestureRecognizer()
+    private val voiceKiEvaluator = VoiceKiChargeEvaluator()
 
     private var sequenceJob: Job? = null
     private var recordingTimerJob: Job? = null
     private var attackInstanceCounter = 1L
+    private var lastAudioEvalMs = 0L
 
     init {
         // Periodically prune expired Ki attacks
@@ -204,24 +211,80 @@ class DragonCamViewModel(application: Application) : AndroidViewModel(applicatio
                 showCameraBanner("POWER CHARGING!")
             }
             PoseGestureAction.TRANSFORM_BURST -> {
-                val current = _effectConfig.value.transformation
-                val allForms = TransformationForm.entries
-                val nextIdx = allForms.indexOf(current) + 1
-                val nextForm = when {
-                    current == TransformationForm.NORMAL -> TransformationForm.SSJ1
-                    nextIdx < allForms.size -> allForms[nextIdx]
-                    else -> TransformationForm.SSJ1
-                }
-                startTransformationSequence(
-                    targetForm = nextForm,
-                    autoRecord = false,
-                    skipNormalStage = true,
-                    onStartRecording = {},
-                    onStopRecording = {},
-                )
-                showCameraBanner("TRANSFORMING: ${nextForm.displayName.uppercase()}!")
+                triggerAscensionTransformation("TRANSFORMING")
             }
         }
+    }
+
+    private fun triggerAscensionTransformation(bannerPrefix: String) {
+        if (_sequenceState.value.isRunning) return
+        val current = _effectConfig.value.transformation
+        val allForms = TransformationForm.entries
+        val nextIdx = allForms.indexOf(current) + 1
+        val nextForm = when {
+            current == TransformationForm.NORMAL -> TransformationForm.SSJ1
+            nextIdx < allForms.size -> allForms[nextIdx]
+            else -> TransformationForm.SSJ1
+        }
+        startTransformationSequence(
+            targetForm = nextForm,
+            autoRecord = false,
+            skipNormalStage = true,
+            onStartRecording = {},
+            onStopRecording = {},
+        )
+        showCameraBanner("$bannerPrefix: ${nextForm.displayName.uppercase()}!")
+    }
+
+    fun updateAudioLoudness(normalizedLoudness: Float, nowMs: Long = System.currentTimeMillis()) {
+        val currentVoice = _voiceKiState.value
+        if (!currentVoice.voiceTransformEnabled) return
+
+        val dtMs = if (lastAudioEvalMs == 0L) 40L else (nowMs - lastAudioEvalMs).coerceIn(16L, 250L)
+        lastAudioEvalMs = nowMs
+
+        val eval = voiceKiEvaluator.evaluate(
+            normalizedLoudness = normalizedLoudness,
+            sensitivity = currentVoice.sensitivity,
+            dtMs = dtMs,
+            nowMs = nowMs,
+            isTransforming = _sequenceState.value.isRunning,
+        )
+
+        _voiceKiState.update {
+            it.copy(
+                loudness = eval.smoothedLoudness,
+                kiCharge = eval.kiCharge,
+                isShouting = eval.isShouting,
+            )
+        }
+
+        if (eval.shouldTransform) {
+            triggerAscensionTransformation("KI AWAKENED")
+        }
+    }
+
+    fun setVoiceListening(listening: Boolean) {
+        _voiceKiState.update {
+            if (listening) it.copy(isListening = true)
+            else it.copy(isListening = false, loudness = 0f, isShouting = false)
+        }
+    }
+
+    fun toggleVoiceTransform() {
+        _voiceKiState.update { state ->
+            val next = !state.voiceTransformEnabled
+            if (!next) {
+                voiceKiEvaluator.reset()
+                state.copy(voiceTransformEnabled = false, isListening = false, loudness = 0f, kiCharge = 0f, isShouting = false)
+            } else {
+                state.copy(voiceTransformEnabled = true)
+            }
+        }
+    }
+
+    fun setVoiceSensitivity(sensitivity: Float) {
+        _voiceKiState.update { it.copy(sensitivity = sensitivity.coerceIn(0.4f, 1.8f)) }
     }
 
     fun updatePoseSettings(transform: (PoseTrackingSettings) -> PoseTrackingSettings) {

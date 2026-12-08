@@ -31,18 +31,37 @@ object DragonFxPainter {
         bodyPose: TrackedBodyPose? = null,
         poseSettings: PoseTrackingSettings = PoseTrackingSettings(),
         poseEffectState: ActivePoseEffectState = ActivePoseEffectState(),
+        voiceKiCharge: Float = 0f,
+        voiceLoudness: Float = 0f,
     ) {
         if (width <= 0f || height <= 0f) return
         val timeSec = (nowMs % 100_000L) / 1000f
 
+        val poseChargingLevel = if (poseEffectState.isPowerCharging) poseEffectState.chargeProgress else 0f
+        val combinedCharge = maxOf(poseChargingLevel, voiceKiCharge.coerceIn(0f, 1f))
+        val isChargingActive = poseEffectState.isPowerCharging || voiceKiCharge > 0.04f
+
         var effectiveConfig = config
-        var intensityMult = if (poseEffectState.isPowerCharging) {
-            1.18f + poseEffectState.chargeProgress * 0.92f
+        if (isChargingActive && !sequenceState.isRunning) {
+            val minEnergy = (0.45f + combinedCharge * 0.75f).coerceAtMost(1.2f)
+            val minGlow = (0.40f + combinedCharge * 0.70f).coerceAtMost(1.1f)
+            val minParticles = (0.35f + combinedCharge * 0.85f).coerceAtMost(1.2f)
+            val minLightning = if (combinedCharge > 0.35f) (combinedCharge - 0.35f) * 1.4f else 0f
+            effectiveConfig = effectiveConfig.copy(
+                energyIntensity = maxOf(effectiveConfig.energyIntensity, minEnergy),
+                glowStrength = maxOf(effectiveConfig.glowStrength, minGlow),
+                particleDensity = maxOf(effectiveConfig.particleDensity, minParticles),
+                lightningIntensity = maxOf(effectiveConfig.lightningIntensity, minLightning),
+            )
+        }
+
+        var intensityMult = if (isChargingActive) {
+            1.15f + combinedCharge * 1.05f + voiceLoudness * 0.25f
         } else {
             1f
         }
-        var lightningOverrideMult = if (poseEffectState.isPowerCharging && poseEffectState.chargeProgress > 0.6f) {
-            1.1f + (poseEffectState.chargeProgress - 0.6f) * 2.2f
+        var lightningOverrideMult = if (isChargingActive && combinedCharge > 0.45f) {
+            1.1f + (combinedCharge - 0.45f) * 2.1f
         } else {
             1f
         }

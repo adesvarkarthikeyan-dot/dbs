@@ -50,6 +50,10 @@ import com.example.ui.theme.SaiyanOrange
 @Composable
 fun PoseTrackingSettingsSheet(
     settings: PoseTrackingSettings,
+    voiceTransformEnabled: Boolean = true,
+    voiceSensitivity: Float = 1.0f,
+    onToggleVoiceTransform: (() -> Unit)? = null,
+    onVoiceSensitivityChange: ((Float) -> Unit)? = null,
     onUpdate: ((PoseTrackingSettings) -> PoseTrackingSettings) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -73,15 +77,34 @@ fun PoseTrackingSettingsSheet(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column {
-                        Text("POSE & BODY TRACKING", style = MaterialTheme.typography.titleLarge, color = KiGold)
+                        Text("KI & TRACKING SETTINGS", style = MaterialTheme.typography.titleLarge, color = KiGold)
                         Text(
-                            "Full-body ML Kit Pose Landmarker & Gestures",
+                            "Voice Shout Ki Detection, Pose & Gestures",
                             style = MaterialTheme.typography.labelSmall,
                             color = GodCyan,
                         )
                     }
                     IconButton(onClick = onDismiss) {
                         Icon(Icons.Rounded.Close, contentDescription = "Close Settings", tint = Color.White)
+                    }
+                }
+            }
+
+            if (onToggleVoiceTransform != null && onVoiceSensitivityChange != null) {
+                item {
+                    SettingsGroupCard(title = "Voice Ki Transformation") {
+                        PoseToggle(
+                            label = "Shout / Loud Voice to Transform",
+                            checked = voiceTransformEnabled,
+                            tag = "voice_ki_enable_toggle",
+                        ) { _ -> onToggleVoiceTransform() }
+
+                        PoseSlider(
+                            label = "Microphone Shout Sensitivity",
+                            value = voiceSensitivity,
+                            range = 0.4f..1.8f,
+                            valueLabel = "${(voiceSensitivity * 100).toInt()}%",
+                        ) { v -> onVoiceSensitivityChange(v) }
                     }
                 }
             }

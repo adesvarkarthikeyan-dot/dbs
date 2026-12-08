@@ -61,6 +61,8 @@ import androidx.compose.material.icons.rounded.FlashOff
 import androidx.compose.material.icons.rounded.FlashOn
 import androidx.compose.material.icons.rounded.GridOff
 import androidx.compose.material.icons.rounded.GridOn
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.MicOff
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Tune
@@ -102,11 +104,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.audio.VoiceKiDetector
 import com.example.camera.CameraPhotoCompositor
 import com.example.camera.UnifiedVisionAnalyzer
-import com.example.model.DetectedPosePattern
 import com.example.model.TransformationForm
 import com.example.ui.components.DragonFxCanvas
 import com.example.ui.components.PoseTrackingSettingsSheet
@@ -143,6 +147,7 @@ fun CameraScreen(
     val activeAttacks by viewModel.activeAttacks.collectAsStateWithLifecycle()
     val favoriteAttacks by viewModel.favoriteAttacks.collectAsStateWithLifecycle()
     val sequenceState by viewModel.sequenceState.collectAsStateWithLifecycle()
+    val voiceKiState by viewModel.voiceKiState.collectAsStateWithLifecycle()
     var showPoseSettings by remember { mutableStateOf(false) }
 
     var hasCameraPermission by remember {
@@ -215,9 +220,40 @@ fun CameraScreen(
         )
     }
 
+    val voiceKiDetector = remember {
+        VoiceKiDetector(
+            onLoudnessSample = { loudness -> viewModel.updateAudioLoudness(loudness) },
+            onListeningChanged = { listening -> viewModel.setVoiceListening(listening) },
+        )
+    }
+
+    var isScreenResumed by remember { mutableStateOf(true) }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> isScreenResumed = true
+                Lifecycle.Event.ON_PAUSE -> isScreenResumed = false
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
+
+    LaunchedEffect(hasAudioPermission, voiceKiState.voiceTransformEnabled, cameraState.isRecording, isScreenResumed) {
+        if (hasAudioPermission && voiceKiState.voiceTransformEnabled && !cameraState.isRecording && isScreenResumed) {
+            voiceKiDetector.start()
+        } else {
+            voiceKiDetector.stop()
+        }
+    }
+
     DisposableEffect(Unit) {
         onDispose {
             activeRecording?.stop()
+            voiceKiDetector.stop()
             visionAnalyzer.close()
             cameraExecutor.shutdown()
         }
@@ -444,6 +480,8 @@ fun CameraScreen(
             bodyPose = trackedPose,
             poseSettings = poseSettings,
             poseEffectState = poseEffectState,
+            voiceKiCharge = voiceKiState.kiCharge,
+            voiceLoudness = voiceKiState.loudness,
             modifier = Modifier
                 .fillMaxSize()
                 .pointerInput(favoriteAttacks) {
@@ -581,12 +619,37 @@ fun CameraScreen(
                     }
 
                     IconButton(
+                        onClick = {
+                            if (!hasAudioPermission) {
+                                permissionLauncher.launch(arrayOf(Manifest.permission.RECORD_AUDIO))
+                            } else {
+                                viewModel.toggleVoiceTransform()
+                            }
+                        },
+                        modifier = Modifier.testTag("camera_voice_ki_button"),
+                    ) {
+                        Icon(
+                            imageVector = if (hasAudioPermission && voiceKiState.voiceTransformEnabled) {
+                                Icons.Rounded.Mic
+                            } else {
+                                Icons.Rounded.MicOff
+                            },
+                            contentDescription = "Toggle Voice Ki Shout Transformation",
+                            tint = when {
+                                voiceKiState.isShouting -> KiGold
+                                hasAudioPermission && voiceKiState.voiceTransformEnabled -> GodCyan
+                                else -> Color.White.copy(alpha = 0.6f)
+                            },
+                        )
+                    }
+
+                    IconButton(
                         onClick = { showPoseSettings = true },
                         modifier = Modifier.testTag("camera_pose_settings_button"),
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Tune,
-                            contentDescription = "Pose & Tracking Settings",
+                            contentDescription = "Tracking & Ki Settings",
                             tint = if (poseSettings.enabled) GodCyan else Color.White.copy(alpha = 0.6f),
                         )
                     }
@@ -651,22 +714,51 @@ fun CameraScreen(
                 }
             }
 
-            // Debug pose pattern badge only shown when user explicitly turns on Skeleton Overlay
-            if (poseSettings.showSkeleton && poseEffectState.activePattern != DetectedPosePattern.NONE) {
+            // Visual Ki Charging Meter when shouting into mic OR holding 10s charging stance
+            val activeCharge = maxOf(
+                voiceKiState.kiCharge,
+                if (poseEffectState.isPowerCharging) poseEffectState.chargeProgress else 0f,
+            )
+            if (!sequenceState.isRunning && (activeCharge > 0.04f || voiceKiState.isShouting)) {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = DeepVoid.copy(alpha = 0.82f),
-                    border = BorderStroke(1.dp, GodCyan),
+                    color = DeepVoid.copy(alpha = 0.80f),
+                    border = BorderStroke(1.dp, if (voiceKiState.isShouting) KiGold else GodCyan),
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 7.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        Text(
-                            text = "${poseEffectState.activePattern.displayName.uppercase()} ${(poseEffectState.chargeProgress * 100).toInt()}%",
-                            style = MaterialTheme.typography.labelSmall,
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = if (voiceKiState.kiCharge >= poseEffectState.chargeProgress) {
+                                    "VOICE KI SURGE"
+                                } else {
+                                    "POWER CHARGING"
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = KiGold,
+                            )
+                            Text(
+                                text = "${(activeCharge * 100).toInt()}%",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color.White,
+                            )
+                        }
+                        LinearProgressIndicator(
+                            progress = { activeCharge.coerceIn(0f, 1f) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(5.dp)
+                                .clip(RoundedCornerShape(4.dp)),
                             color = KiGold,
+                            trackColor = ElevatedPanel,
                         )
                     }
                 }
@@ -788,13 +880,13 @@ fun CameraScreen(
                         isRunning = sequenceState.isRunning,
                         onClick = {
                             val target = if (effectConfig.transformation == TransformationForm.NORMAL) {
-                                TransformationForm.SSJ2
+                                TransformationForm.SSJ1
                             } else {
                                 effectConfig.transformation
                             }
                             viewModel.startTransformationSequence(
                                 targetForm = target,
-                                autoRecord = true,
+                                autoRecord = cameraState.isVideoMode,
                                 onStartRecording = { startVideoRecording(true) },
                                 onStopRecording = ::stopVideoRecording,
                             )
@@ -953,13 +1045,13 @@ fun CameraScreen(
                         isRunning = sequenceState.isRunning,
                         onClick = {
                             val target = if (effectConfig.transformation == TransformationForm.NORMAL) {
-                                TransformationForm.SSJ2
+                                TransformationForm.SSJ1
                             } else {
                                 effectConfig.transformation
                             }
                             viewModel.startTransformationSequence(
                                 targetForm = target,
-                                autoRecord = true,
+                                autoRecord = cameraState.isVideoMode,
                                 onStartRecording = { startVideoRecording(true) },
                                 onStopRecording = ::stopVideoRecording,
                             )
@@ -972,6 +1064,10 @@ fun CameraScreen(
         if (showPoseSettings) {
             PoseTrackingSettingsSheet(
                 settings = poseSettings,
+                voiceTransformEnabled = voiceKiState.voiceTransformEnabled,
+                voiceSensitivity = voiceKiState.sensitivity,
+                onToggleVoiceTransform = { viewModel.toggleVoiceTransform() },
+                onVoiceSensitivityChange = viewModel::setVoiceSensitivity,
                 onUpdate = viewModel::updatePoseSettings,
                 onDismiss = { showPoseSettings = false },
             )

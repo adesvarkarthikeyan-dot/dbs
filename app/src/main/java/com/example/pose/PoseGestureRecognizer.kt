@@ -225,8 +225,8 @@ class PoseGestureRecognizer {
 
         val leftAngle = elbowAngleDeg(lShoulder, lElbow, lWrist)
         val rightAngle = elbowAngleDeg(rShoulder, rElbow, rWrist)
-        val leftBraced = leftAngle < 142f && lWrist.y <= lElbow.y + shoulderWidth * 0.28f
-        val rightBraced = rightAngle < 142f && rWrist.y <= rElbow.y + shoulderWidth * 0.28f
+        val leftBraced = leftAngle < 152f && lWrist.y <= lElbow.y + shoulderWidth * 0.65f
+        val rightBraced = rightAngle < 152f && rWrist.y <= rElbow.y + shoulderWidth * 0.65f
 
         return leftBraced && rightBraced
     }

@@ -30,6 +30,8 @@ fun DragonFxCanvas(
     bodyPose: TrackedBodyPose? = null,
     poseSettings: PoseTrackingSettings = PoseTrackingSettings(),
     poseEffectState: ActivePoseEffectState = ActivePoseEffectState(),
+    voiceKiCharge: Float = 0f,
+    voiceLoudness: Float = 0f,
     modifier: Modifier = Modifier,
 ) {
     var frameTimeMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -56,6 +58,8 @@ fun DragonFxCanvas(
                 bodyPose = bodyPose,
                 poseSettings = poseSettings,
                 poseEffectState = poseEffectState,
+                voiceKiCharge = voiceKiCharge,
+                voiceLoudness = voiceLoudness,
             )
         }
     }
